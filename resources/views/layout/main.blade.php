@@ -568,7 +568,7 @@
 
                                     <a href="{{ route('ponts.sous-prefectures.index') }}">
                                         <i class="bi bi-grid submenu-icon--regions"></i>
-                                        <span>Sous-préfectures</span>
+                                        <span>Sous-préfectures 1</span>
                                     </a>
 
                                 </li>
