@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (! Schema::hasTable('agents') || Schema::hasColumn('agents', 'sous_groupe')) {
+            return;
+        }
+
         Schema::table('agents', function (Blueprint $table) {
             $table->string('sous_groupe', 20)
                 ->default('particulier')
@@ -17,6 +21,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasTable('agents') || ! Schema::hasColumn('agents', 'sous_groupe')) {
+            return;
+        }
+
         Schema::table('agents', function (Blueprint $table) {
             $table->dropColumn('sous_groupe');
         });

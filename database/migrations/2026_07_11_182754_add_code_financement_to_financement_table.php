@@ -9,13 +9,20 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('financement', function (Blueprint $table) {
-            $table->string('code_financement', 40)->nullable()->after('Numero_financement');
-            $table->unique('code_financement');
-        });
+        if (! Schema::hasTable('financement')) {
+            return;
+        }
+
+        if (! Schema::hasColumn('financement', 'code_financement')) {
+            Schema::table('financement', function (Blueprint $table) {
+                $table->string('code_financement', 40)->nullable()->after('Numero_financement');
+                $table->unique('code_financement');
+            });
+        }
 
         $rows = DB::table('financement as f')
             ->leftJoin('agents as a', 'a.id_agent', '=', 'f.id_agent')
+            ->whereNull('f.code_financement')
             ->orderBy('f.Numero_financement')
             ->get([
                 'f.Numero_financement',
@@ -40,6 +47,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasTable('financement') || ! Schema::hasColumn('financement', 'code_financement')) {
+            return;
+        }
+
         Schema::table('financement', function (Blueprint $table) {
             $table->dropUnique(['code_financement']);
             $table->dropColumn('code_financement');

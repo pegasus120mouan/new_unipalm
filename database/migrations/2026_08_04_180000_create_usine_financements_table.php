@@ -8,7 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::dropIfExists('usine_financements');
+        if (Schema::hasTable('usine_financements')) {
+            return;
+        }
 
         Schema::create('usine_financements', function (Blueprint $table) {
             $table->id();
