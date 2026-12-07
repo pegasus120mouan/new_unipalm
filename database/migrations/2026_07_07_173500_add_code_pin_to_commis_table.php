@@ -29,10 +29,11 @@ return new class extends Migration
                 $commis->update(['code_pin' => $service->generateUniquePin()]);
             });
 
-        Schema::table('commis', function (Blueprint $table) {
-            $table->char('code_pin', 6)->nullable(false)->change();
-            $table->unique('code_pin');
-        });
+        if (! $this->hasUniqueCodePinIndex()) {
+            Schema::table('commis', function (Blueprint $table) {
+                $table->unique('code_pin');
+            });
+        }
     }
 
     public function down(): void
@@ -42,8 +43,25 @@ return new class extends Migration
         }
 
         Schema::table('commis', function (Blueprint $table) {
-            $table->dropUnique(['code_pin']);
+            if ($this->hasUniqueCodePinIndex()) {
+                $table->dropUnique(['code_pin']);
+            }
             $table->dropColumn('code_pin');
         });
+    }
+
+    private function hasUniqueCodePinIndex(): bool
+    {
+        foreach (Schema::getIndexes('commis') as $index) {
+            if (($index['name'] ?? '') === 'commis_code_pin_unique') {
+                return true;
+            }
+
+            if (($index['unique'] ?? false) && ($index['columns'] ?? []) === ['code_pin']) {
+                return true;
+            }
+        }
+
+        return false;
     }
 };
