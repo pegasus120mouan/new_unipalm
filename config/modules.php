@@ -62,6 +62,7 @@ return [
                 'usines' => 'Liste des usines',
                 'usines.montants' => 'Points des usines',
                 'usines.financements' => 'Financement des usines',
+                'usines.bismar' => 'Usines BISMAR',
             ],
         ],
         'ponts' => [
@@ -239,6 +240,10 @@ return [
         'usines.financements.index' => 'usines.financements',
         'usines.financements.show' => 'usines.financements',
         'usines.financements.store' => 'usines.financements',
+        'usines.bismar.index' => 'usines.bismar',
+        'usines.bismar.store' => 'usines.bismar',
+        'usines.bismar.show' => 'usines.bismar',
+        'usines.bismar.destroy' => 'usines.bismar',
 
         'vehicules.index' => 'vehicules',
         'vehicules.store' => 'vehicules',
@@ -384,6 +389,7 @@ return [
         'usines' => 'usines.index',
         'usines.montants' => 'usines.montants',
         'usines.financements' => 'usines.financements.index',
+        'usines.bismar' => 'usines.bismar.index',
         'vehicules' => 'vehicules.index',
         'sorties.demandes' => 'sorties.demandes.index',
         'sorties.pending' => 'sorties.pending.index',
@@ -419,7 +425,7 @@ return [
             'tickets.verified', 'tickets.paid', 'tickets.bismar', 'tickets.modifications', 'tickets.search', 'tickets.destroy',
             'prix-unitaires', 'primes-bismar', 'commissions-groupe', 'bordereaux', 'bordereaux-bismar', 'financements', 'financements.valider', 'prets', 'usines.amounts',
             'comptes-agents', 'comptes-groupes', 'utilisateurs.index',
-            'groupes', 'agents', 'commis', 'usines', 'usines.montants', 'usines.financements', 'vehicules',
+            'groupes', 'agents', 'commis', 'usines', 'usines.montants', 'usines.financements', 'usines.bismar', 'vehicules',
         ],
         'validateur' => [
             'analytics', 'tickets.index', 'tickets.today', 'tickets.pending', 'tickets.validated',
@@ -431,7 +437,7 @@ return [
         'caissiere' => [
             'analytics', 'tickets.index', 'tickets.paid', 'tickets.bismar', 'tickets.search',
             'prix-unitaires', 'primes-bismar', 'commissions-groupe', 'bordereaux', 'bordereaux-bismar', 'financements', 'financements.valider', 'prets',
-            'comptes-agents', 'comptes-groupes', 'usines.amounts',
+            'comptes-agents', 'comptes-groupes', 'usines.amounts', 'usines.bismar',
             'caisse.solde', 'caisse.approvisionnement', 'caisse.paiements', 'caisse.banques', 'caisse.cca',
             'recus.tickets',
             'sorties.demandes', 'sorties.pending', 'sorties.diverses',

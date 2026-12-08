@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 
 #[Fillable([
     'nom_usine',
+    'est_bismar',
     'latitude',
     'longitude',
     'created_by',
@@ -24,6 +25,7 @@ class Usine extends Model
     protected function casts(): array
     {
         return [
+            'est_bismar' => 'boolean',
             'latitude' => 'float',
             'longitude' => 'float',
         ];
@@ -38,6 +40,11 @@ class Usine extends Model
 
     public function requiresBismar(): bool
     {
+        if ((bool) $this->est_bismar) {
+            return true;
+        }
+
+        // Compatibilité si la colonne n'est pas encore migrée / renseignée.
         $nom = preg_replace('/\s+/', ' ', Str::upper(Str::ascii(trim((string) $this->nom_usine))));
 
         return $nom === 'PALMCI BOUBO';

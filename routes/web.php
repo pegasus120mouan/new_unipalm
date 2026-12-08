@@ -38,6 +38,7 @@ use App\Http\Controllers\SortieDiverseController;
 use App\Http\Controllers\TicketController;
 use App\Http\Controllers\TicketVerificationRegleController;
 use App\Http\Controllers\TypePontController;
+use App\Http\Controllers\UsineBismarController;
 use App\Http\Controllers\UsineController;
 use App\Http\Controllers\UsineFinancementController;
 use App\Http\Controllers\UtilisateurController;
@@ -148,6 +149,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/usines', [UsineController::class, 'index'])->name('usines.index');
     Route::post('/usines', [UsineController::class, 'store'])->name('usines.store');
+    Route::get('/usines/bismar', [UsineBismarController::class, 'index'])->name('usines.bismar.index');
+    Route::post('/usines/bismar', [UsineBismarController::class, 'store'])->name('usines.bismar.store');
+    Route::get('/usines/bismar/{usine:id_usine}', [UsineBismarController::class, 'show'])->name('usines.bismar.show');
+    Route::delete('/usines/bismar/{usine:id_usine}', [UsineBismarController::class, 'destroy'])->name('usines.bismar.destroy');
     Route::put('/usines/{usine:id_usine}', [UsineController::class, 'update'])->name('usines.update');
     Route::get('/usines/{usine:id_usine}/localisation', [UsineController::class, 'location'])->name('usines.location');
     Route::get('/usines/montants', [UsineController::class, 'montants'])->name('usines.montants');

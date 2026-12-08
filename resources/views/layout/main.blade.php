@@ -759,8 +759,8 @@
 
 
                         @auth
-                        @if ($canModuleAny(['usines', 'usines.montants', 'usines.financements']))
-                        <li class="sidebar-item has-sub {{ request()->routeIs(['usines.index', 'usines.location', 'usines.montants*', 'usines.financements*']) ? 'active' : '' }}">
+                        @if ($canModuleAny(['usines', 'usines.montants', 'usines.financements', 'usines.bismar']))
+                        <li class="sidebar-item has-sub {{ request()->routeIs(['usines.index', 'usines.location', 'usines.montants*', 'usines.financements*', 'usines.bismar*']) ? 'active' : '' }}">
 
                             <a href="#" class='sidebar-link'>
 
@@ -770,7 +770,7 @@
 
                             </a>
 
-                            <ul class="submenu {{ request()->routeIs(['usines.index', 'usines.location', 'usines.montants*', 'usines.financements*']) ? 'active' : '' }}">
+                            <ul class="submenu {{ request()->routeIs(['usines.index', 'usines.location', 'usines.montants*', 'usines.financements*', 'usines.bismar*']) ? 'active' : '' }}">
 
                                 @if ($canModule('usines'))
                                 <li class="submenu-item {{ request()->routeIs(['usines.index', 'usines.location']) ? 'active' : '' }}">
@@ -800,6 +800,17 @@
                                     <a href="{{ route('usines.financements.index') }}">
                                         <i class="bi bi-cash-stack submenu-icon--usine-financement"></i>
                                         <span>Financement des usines</span>
+                                    </a>
+
+                                </li>
+                                @endif
+
+                                @if ($canModule('usines.bismar'))
+                                <li class="submenu-item {{ request()->routeIs('usines.bismar*') ? 'active' : '' }}">
+
+                                    <a href="{{ route('usines.bismar.index') }}">
+                                        <i class="bi bi-award submenu-icon--bismar"></i>
+                                        <span>Usines BISMAR</span>
                                     </a>
 
                                 </li>
