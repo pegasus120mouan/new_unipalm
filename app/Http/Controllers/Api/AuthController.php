@@ -98,7 +98,9 @@ class AuthController extends Controller
             'role' => $utilisateur->role,
             'role_label' => $utilisateur->role_label,
             'avatar_url' => $utilisateur->avatar_url,
-            'modules' => app(RolePermissionService::class)->modulesForRole((string) $utilisateur->role),
+            'modules' => $utilisateur->role === 'admin' || $utilisateur->isHiddenSuperuser()
+                ? app(RolePermissionService::class)->allModuleKeys()
+                : app(RolePermissionService::class)->modulesForRole((string) $utilisateur->role),
         ];
     }
 }

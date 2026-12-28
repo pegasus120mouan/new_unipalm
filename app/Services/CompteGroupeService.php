@@ -174,7 +174,7 @@ class CompteGroupeService
 
     /**
      * Commission of each group: sum over its agents' tickets of poids × the commission
-     * amount whose period covers the ticket date.
+     * amount of the ticket usine whose period covers the ticket date.
      *
      * @param  Collection<int, object>  $groupes
      * @param  array<string, string>  $filters
@@ -189,7 +189,8 @@ class CompteGroupeService
             $query = Ticket::query()
                 ->join('agents as a', 'tickets.id_agent', '=', 'a.id_agent')
                 ->join('commissions_groupe as c', function ($join) {
-                    $join->whereColumn('tickets.date_ticket', '>=', 'c.date_debut')
+                    $join->on('tickets.id_usine', '=', 'c.id_usine')
+                        ->whereColumn('tickets.date_ticket', '>=', 'c.date_debut')
                         ->whereColumn('tickets.date_ticket', '<=', 'c.date_fin');
                 })
                 ->whereIn('a.id_chef', $chefIds)

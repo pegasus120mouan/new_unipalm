@@ -46,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'module' => \App\Http\Middleware\EnsureModuleAccess::class,
+            'api.module' => \App\Http\Middleware\EnsureApiModuleAccess::class,
             'verif.api' => \App\Http\Middleware\VerifyVerifApiKey::class,
             'verif.env' => \App\Http\Middleware\EnsureVerifApiEnvironment::class,
         ]);
