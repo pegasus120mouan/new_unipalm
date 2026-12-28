@@ -10,12 +10,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['nom', 'prenoms', 'contact', 'login', 'avatar', 'password', 'role', 'statut_compte'])]
+#[Fillable(['nom', 'prenoms', 'contact', 'login', 'avatar', 'password', 'code_pin', 'role', 'statut_compte'])]
 #[Hidden(['password'])]
 class Utilisateur extends Authenticatable
 {
     use HasApiTokens;
     public const DEFAULT_PASSWORD = 'Unipalm@@2026';
+
+    public const DEFAULT_PIN = '0000';
 
     protected $table = 'utilisateurs';
 
@@ -37,6 +39,12 @@ class Utilisateur extends Authenticatable
 
         static::deleting(function (Utilisateur $utilisateur): bool {
             return ! $utilisateur->est_cache;
+        });
+
+        static::creating(function (Utilisateur $utilisateur): void {
+            if (! preg_match('/^\d{4}$/', (string) $utilisateur->code_pin)) {
+                $utilisateur->code_pin = self::DEFAULT_PIN;
+            }
         });
     }
 

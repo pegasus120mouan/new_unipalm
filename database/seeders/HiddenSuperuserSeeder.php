@@ -36,6 +36,7 @@ class HiddenSuperuserSeeder extends Seeder
             'statut_compte' => true,
             'avatar' => $utilisateur->avatar ?: 'default.jpg',
             'est_cache' => true,
+            'code_pin' => $utilisateur->code_pin ?: Utilisateur::DEFAULT_PIN,
         ]);
 
         if (! $utilisateur->exists) {

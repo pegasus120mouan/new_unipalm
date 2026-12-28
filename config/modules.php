@@ -193,6 +193,7 @@ return [
         'utilisateurs.update' => 'utilisateurs.index',
         'utilisateurs.password.update' => 'utilisateurs.index',
         'utilisateurs.password.reset' => 'utilisateurs.index',
+        'utilisateurs.pin.update' => 'utilisateurs.index',
         'utilisateurs.inline-update' => 'utilisateurs.index',
         'utilisateurs.toggle-statut' => 'utilisateurs.index',
         'utilisateurs.destroy' => 'utilisateurs.index',

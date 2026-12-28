@@ -51,6 +51,28 @@ class ProfilController extends Controller
             ->with('active_tab', 'password');
     }
 
+    public function updatePin(Request $request): RedirectResponse
+    {
+        /** @var Utilisateur $utilisateur */
+        $utilisateur = $request->user();
+
+        $validated = $request->validate([
+            'code_pin' => ['required', 'digits:4', 'confirmed'],
+        ], [
+            'code_pin.digits' => 'Le code PIN doit contenir exactement 4 chiffres.',
+            'code_pin.confirmed' => 'Les codes PIN ne correspondent pas.',
+        ]);
+
+        $utilisateur->update([
+            'code_pin' => $validated['code_pin'],
+        ]);
+
+        return redirect()
+            ->route('profil.show')
+            ->with('success', 'Votre code PIN a été modifié avec succès.')
+            ->with('active_tab', 'pin');
+    }
+
     public function updatePhoto(Request $request): RedirectResponse
     {
         /** @var Utilisateur $utilisateur */

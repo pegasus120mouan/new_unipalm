@@ -119,6 +119,25 @@ class UtilisateurController extends Controller
             ->with('active_tab', 'password');
     }
 
+    public function updatePin(Request $request, Utilisateur $utilisateur): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code_pin' => ['required', 'digits:4', 'confirmed'],
+        ], [
+            'code_pin.digits' => 'Le code PIN doit contenir exactement 4 chiffres.',
+            'code_pin.confirmed' => 'Les codes PIN ne correspondent pas.',
+        ]);
+
+        $utilisateur->update([
+            'code_pin' => $validated['code_pin'],
+        ]);
+
+        return redirect()
+            ->route('utilisateurs.show', $utilisateur)
+            ->with('success', 'Code PIN mis à jour avec succès.')
+            ->with('active_tab', 'pin');
+    }
+
     public function resetPassword(Utilisateur $utilisateur): RedirectResponse
     {
         $authUser = auth()->user();
@@ -159,6 +178,7 @@ class UtilisateurController extends Controller
             'contact' => trim($validated['contact']),
             'login' => trim($validated['login']),
             'password' => hash('sha256', $validated['password']),
+            'code_pin' => Utilisateur::DEFAULT_PIN,
             'role' => $validated['role'],
             'statut_compte' => true,
             'avatar' => 'default.jpg',

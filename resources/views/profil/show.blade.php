@@ -23,7 +23,7 @@
     @endif
 
     @php
-        $activeTab = session('active_tab') ?? ($errors->hasAny(['old_password', 'new_password']) ? 'password' : 'infos');
+        $activeTab = session('active_tab') ?? ($errors->hasAny(['old_password', 'new_password']) ? 'password' : ($errors->has('code_pin') ? 'pin' : 'infos'));
     @endphp
 
     <section class="row g-4">
@@ -83,6 +83,12 @@
                                 <i class="bi bi-key"></i> Changer mon mot de passe
                             </button>
                         </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link {{ $activeTab === 'pin' ? 'active' : '' }}" data-bs-toggle="pill"
+                                data-bs-target="#profil-pin" type="button" role="tab">
+                                <i class="bi bi-shield-lock"></i> Code PIN
+                            </button>
+                        </li>
                     </ul>
 
                     <div class="tab-content">
@@ -105,6 +111,10 @@
                                     <code>{{ $utilisateur->login }}</code>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                    <span class="text-muted"><i class="bi bi-shield-lock me-1"></i> Code PIN</span>
+                                    <code>{{ $utilisateur->code_pin ?: '0000' }}</code>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                                     <span class="text-muted"><i class="bi bi-shield-check me-1"></i> Rôle</span>
                                     <span class="fw-semibold">{{ $utilisateur->role_label }}</span>
                                 </li>
@@ -121,6 +131,32 @@
                                     <span class="fw-semibold">{{ $utilisateur->created_at?->format('d/m/Y') ?? '—' }}</span>
                                 </li>
                             </ul>
+                        </div>
+
+                        <div class="tab-pane fade {{ $activeTab === 'pin' ? 'show active' : '' }}" id="profil-pin" role="tabpanel">
+                            <form method="POST" action="{{ route('profil.pin.update') }}" class="profil-password-form">
+                                @csrf
+                                <div class="alert alert-info small">
+                                    <i class="bi bi-info-circle"></i> Le code PIN contient 4 chiffres. Le code initial est <code>0000</code>.
+                                </div>
+                                <div class="mb-3">
+                                    <label for="code_pin" class="form-label">Nouveau code PIN</label>
+                                    <input type="text" name="code_pin" id="code_pin" maxlength="4" inputmode="numeric" pattern="\d{4}"
+                                        class="form-control @error('code_pin') is-invalid @enderror"
+                                        value="{{ old('code_pin') }}" required>
+                                    @error('code_pin')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                </div>
+                                <div class="mb-4">
+                                    <label for="code_pin_confirmation" class="form-label">Confirmer le code PIN</label>
+                                    <input type="text" name="code_pin_confirmation" id="code_pin_confirmation" maxlength="4" inputmode="numeric" pattern="\d{4}"
+                                        class="form-control" required>
+                                </div>
+                                <div class="d-flex justify-content-end">
+                                    <button type="submit" class="btn btn-success px-4">
+                                        <i class="bi bi-shield-lock"></i> Enregistrer le code PIN
+                                    </button>
+                                </div>
+                            </form>
                         </div>
 
                         <div class="tab-pane fade {{ $activeTab === 'password' ? 'show active' : '' }}" id="profil-password" role="tabpanel">

@@ -338,6 +338,11 @@
                                 <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" required>
                             </div>
                             <div class="col-12">
+                                <div class="alert alert-light border mb-0">
+                                    <i class="bi bi-shield-lock"></i> Le code PIN initial sera <code>0000</code>.
+                                </div>
+                            </div>
+                            <div class="col-12">
                                 <label for="role" class="form-label">Rôle</label>
                                 <select name="role" id="role" class="form-select @error('role') is-invalid @enderror" required>
                                     <option value="">Sélectionner un rôle</option>

@@ -40,7 +40,8 @@
             'operateur' => 'bg-warning text-dark',
             default => 'bg-secondary',
         };
-        $activeTab = session('active_tab', 'profile');
+        $activeTab = session('active_tab')
+            ?? ($errors->has('code_pin') ? 'pin' : ($errors->hasAny(['new_password', 'new_password_confirmation']) ? 'password' : 'profile'));
         $defaultPassword = \App\Models\Utilisateur::DEFAULT_PASSWORD;
     @endphp
 
@@ -103,6 +104,10 @@
                             <span class="text-muted"><i class="bi bi-at me-1"></i> Login</span>
                             <span class="fw-semibold text-success"><code>{{ $utilisateur->login }}</code></span>
                         </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted"><i class="bi bi-shield-lock me-1"></i> Code PIN</span>
+                            <span class="fw-semibold text-success"><code>{{ $utilisateur->code_pin ?: '0000' }}</code></span>
+                        </li>
                     </ul>
 
                     <a href="{{ route('utilisateurs.index') }}" class="btn btn-outline-secondary w-100 mt-4">
@@ -126,6 +131,12 @@
                             <button class="nav-link {{ $activeTab === 'password' ? 'active' : '' }}" id="password-tab"
                                 data-bs-toggle="pill" data-bs-target="#password-panel" type="button" role="tab">
                                 <i class="bi bi-key"></i> Changer mot de passe
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link {{ $activeTab === 'pin' ? 'active' : '' }}" id="pin-tab"
+                                data-bs-toggle="pill" data-bs-target="#pin-panel" type="button" role="tab">
+                                <i class="bi bi-shield-lock"></i> Code PIN
                             </button>
                         </li>
                     </ul>
@@ -166,6 +177,33 @@
                                     </button>
                                     <button type="submit" class="btn btn-success px-4">
                                         <i class="bi bi-save"></i> Enregistrer les modifications
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="tab-pane fade {{ $activeTab === 'pin' ? 'show active' : '' }}" id="pin-panel" role="tabpanel">
+                            <h5 class="mb-3"><i class="bi bi-shield-lock text-success"></i> Modifier le code PIN</h5>
+                            <div class="alert alert-info small">
+                                <i class="bi bi-info-circle"></i> Le code PIN contient 4 chiffres. À la création du compte, il est défini à <code>0000</code>.
+                            </div>
+                            <form method="POST" action="{{ route('utilisateurs.pin.update', $utilisateur) }}">
+                                @csrf
+                                <div class="mb-3">
+                                    <label for="code_pin" class="form-label">Nouveau code PIN</label>
+                                    <input type="text" name="code_pin" id="code_pin" maxlength="4" inputmode="numeric" pattern="\d{4}"
+                                        class="form-control @error('code_pin') is-invalid @enderror"
+                                        value="{{ old('code_pin') }}" required>
+                                    @error('code_pin')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                </div>
+                                <div class="mb-3">
+                                    <label for="code_pin_confirmation" class="form-label">Confirmer le code PIN</label>
+                                    <input type="text" name="code_pin_confirmation" id="code_pin_confirmation" maxlength="4" inputmode="numeric" pattern="\d{4}"
+                                        class="form-control" required>
+                                </div>
+                                <div class="d-flex justify-content-end">
+                                    <button type="submit" class="btn btn-success px-4">
+                                        <i class="bi bi-shield-lock"></i> Enregistrer le code PIN
                                     </button>
                                 </div>
                             </form>

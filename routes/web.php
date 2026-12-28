@@ -319,6 +319,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/utilisateurs/{utilisateur}', [UtilisateurController::class, 'update'])->name('utilisateurs.update');
     Route::post('/utilisateurs/{utilisateur}/password', [UtilisateurController::class, 'updatePassword'])->name('utilisateurs.password.update');
     Route::post('/utilisateurs/{utilisateur}/password/reset', [UtilisateurController::class, 'resetPassword'])->name('utilisateurs.password.reset');
+    Route::post('/utilisateurs/{utilisateur}/pin', [UtilisateurController::class, 'updatePin'])->name('utilisateurs.pin.update');
     Route::get('/utilisateurs/{utilisateur}', [UtilisateurController::class, 'show'])->name('utilisateurs.show');
     Route::patch('/utilisateurs/{utilisateur}/inline', [UtilisateurController::class, 'inlineUpdate'])->name('utilisateurs.inline-update');
     Route::post('/utilisateurs/{utilisateur}/statut', [UtilisateurController::class, 'toggleStatut'])->name('utilisateurs.toggle-statut');
@@ -362,6 +363,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/mon-profil', [ProfilController::class, 'show'])->name('profil.show');
     Route::post('/mon-profil/mot-de-passe', [ProfilController::class, 'updatePassword'])->name('profil.password.update');
+    Route::post('/mon-profil/pin', [ProfilController::class, 'updatePin'])->name('profil.pin.update');
     Route::post('/mon-profil/photo', [ProfilController::class, 'updatePhoto'])->name('profil.photo.update');
     Route::get('/mon-profil/avatar', [ProfilController::class, 'avatar'])->name('profil.avatar');
 
