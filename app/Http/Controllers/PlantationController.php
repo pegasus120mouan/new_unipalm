@@ -33,6 +33,48 @@ class PlantationController extends Controller
         return view('plantations.plantations');
     }
 
+    public function importTemplate(): StreamedResponse
+    {
+        $headers = [
+            'numero_fiche',
+            'culture',
+            'superficie_ha',
+            'age_culture',
+            'mode_culture',
+            'production_estimee_kg',
+            'region',
+            'sous_prefecture_village',
+            'village',
+            'latitude',
+            'longitude',
+        ];
+
+        return response()->streamDownload(function () use ($headers): void {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $headers, ';');
+            fputcsv($out, [
+                'FICH-EXEMPLE',
+                'Palmier a huile',
+                '2,50',
+                '4',
+                'Pur',
+                '1200',
+                'GBOKLE',
+                'LAKOTA',
+                'Exemple',
+                '5.840000',
+                '-5.340000',
+            ], ';');
+            fclose($out);
+        }, 'modele_import_plantations.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
     public function export(Request $request, string $format): StreamedResponse|Response|JsonResponse
     {
         try {

@@ -272,6 +272,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/plantations/liste/export/{format}', [PlantationController::class, 'export'])
         ->name('plantations.liste.export')
         ->whereIn('format', ['pdf', 'csv', 'xls']);
+    Route::get('/plantations/liste/import-modele', [PlantationController::class, 'importTemplate'])
+        ->name('plantations.liste.import-modele');
     Route::get('/plantations/{id}/champs/{champId}', [PlantationController::class, 'champShow'])
         ->name('plantations.champ.show')
         ->whereNumber('id')

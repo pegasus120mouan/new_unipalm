@@ -89,6 +89,11 @@
             background: #dcfce7;
             color: #15803d;
         }
+
+        .plantations-io-btn--import {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
     </style>
 
     <div class="row g-3 mb-3">
@@ -165,8 +170,16 @@
                     <i class="bi bi-file-earmark-excel"></i>
                     <span>XLS</span>
                 </button>
+                <span class="plantations-io-label ms-2">
+                    <i class="bi bi-upload"></i>
+                    Importer
+                </span>
+                <button type="button" class="plantations-io-btn plantations-io-btn--import" id="plantationsImportBtn" title="Importer des plantations" data-bs-toggle="modal" data-bs-target="#importPlantationsModal">
+                    <i class="bi bi-filetype-csv"></i>
+                    <span>CSV</span>
+                </button>
             </div>
-            <div class="text-muted small mt-2">L'export reprend les filtres de recherche en cours.</div>
+            <div class="text-muted small mt-2">L'export reprend les filtres de recherche en cours. L'import ajoute des plantations à des planteurs déjà enregistrés.</div>
         </div>
     </div>
 
@@ -239,6 +252,41 @@
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
                     <button type="button" class="btn btn-danger" id="plantationDeleteConfirm">
                         <i class="bi bi-trash"></i> Supprimer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="importPlantationsModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="bi bi-upload me-2"></i>Importer des plantations (CSV)</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small mb-2">
+                        Colonnes attendues : <code>numero_fiche</code>, <code>culture</code>, <code>superficie_ha</code>,
+                        <code>age_culture</code>, <code>mode_culture</code>, <code>production_estimee_kg</code>,
+                        <code>region</code>, <code>sous_prefecture_village</code>, <code>village</code>,
+                        <code>latitude</code>, <code>longitude</code>.
+                    </p>
+                    <p class="text-muted small mb-3">
+                        Le n° de fiche doit correspondre à un planteur déjà enregistré.
+                        Une plantation identique (même culture, superficie et village) est ignorée.
+                        <a href="{{ route('plantations.liste.import-modele') }}">Télécharger le modèle</a>
+                    </p>
+                    <div class="mb-0">
+                        <label for="importPlantationsFile" class="form-label">Fichier CSV</label>
+                        <input type="file" id="importPlantationsFile" class="form-control" accept=".csv,text/csv">
+                    </div>
+                    <div id="importPlantationsFeedback" class="alert d-none mt-3 mb-0" role="alert"></div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="button" class="btn btn-primary" id="confirmImportPlantationsBtn">
+                        <i class="bi bi-upload"></i> Importer
                     </button>
                 </div>
             </div>
@@ -754,6 +802,118 @@
                 withExportLoading(this, function (rows) {
                     downloadBlob(rowsToXls(rows), `plantations_${stamp}.xls`, 'application/vnd.ms-excel');
                 });
+            });
+
+            function parsePlantationCsv(text) {
+                const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+                const lines = normalized.split('\n').filter(function (line) { return line.trim() !== ''; });
+                if (lines.length < 2) {
+                    throw new Error('Le fichier CSV est vide ou invalide.');
+                }
+
+                const delimiter = lines[0].includes(';') ? ';' : ',';
+                function splitLine(line) {
+                    const cells = [];
+                    let current = '';
+                    let inQuotes = false;
+                    for (let i = 0; i < line.length; i++) {
+                        const char = line[i];
+                        if (char === '"') {
+                            if (inQuotes && line[i + 1] === '"') {
+                                current += '"';
+                                i++;
+                            } else {
+                                inQuotes = !inQuotes;
+                            }
+                        } else if (char === delimiter && !inQuotes) {
+                            cells.push(current.trim());
+                            current = '';
+                        } else {
+                            current += char;
+                        }
+                    }
+                    cells.push(current.trim());
+                    return cells;
+                }
+
+                const headers = splitLine(lines[0]);
+                const rows = [];
+                for (let i = 1; i < lines.length; i++) {
+                    const cells = splitLine(lines[i]);
+                    const row = {};
+                    headers.forEach(function (header, index) {
+                        row[header] = cells[index] ?? '';
+                    });
+                    rows.push(row);
+                }
+                if (!rows.length) {
+                    throw new Error('Aucune ligne trouvée dans le CSV.');
+                }
+                return rows;
+            }
+
+            document.getElementById('confirmImportPlantationsBtn').addEventListener('click', async function () {
+                const fileInput = document.getElementById('importPlantationsFile');
+                const feedback = document.getElementById('importPlantationsFeedback');
+                const button = this;
+                const file = fileInput.files?.[0];
+
+                feedback.classList.add('d-none');
+                feedback.classList.remove('alert-success', 'alert-danger', 'alert-warning');
+
+                if (!file) {
+                    feedback.textContent = 'Veuillez sélectionner un fichier CSV.';
+                    feedback.classList.remove('d-none');
+                    feedback.classList.add('alert-danger');
+                    return;
+                }
+
+                button.disabled = true;
+                button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Import…';
+
+                try {
+                    const rows = parsePlantationCsv(await file.text());
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'Accept': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            action: 'import_plantations',
+                            rows: rows,
+                        }),
+                    });
+                    const json = await res.json().catch(function () { return {}; });
+                    const details = Array.isArray(json?.data?.errors) ? json.data.errors.slice(0, 8) : [];
+                    const detailText = details.length ? ' ' + details.join(' · ') : '';
+                    if (!res.ok || json?.success === false) {
+                        throw new Error((json?.error || json?.message || 'Import impossible.') + detailText);
+                    }
+
+                    feedback.textContent = (json?.message || 'Import terminé.') + detailText;
+                    feedback.classList.remove('d-none');
+                    feedback.classList.add(details.length ? 'alert-warning' : 'alert-success');
+                    fileInput.value = '';
+                    successEl.textContent = json?.message || 'Import terminé.';
+                    successEl.classList.remove('d-none');
+                    await load(1, true);
+                } catch (error) {
+                    feedback.textContent = error?.message || String(error);
+                    feedback.classList.remove('d-none');
+                    feedback.classList.add('alert-danger');
+                } finally {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="bi bi-upload"></i> Importer';
+                }
+            });
+
+            document.getElementById('importPlantationsModal').addEventListener('hidden.bs.modal', function () {
+                document.getElementById('importPlantationsFile').value = '';
+                const feedback = document.getElementById('importPlantationsFeedback');
+                feedback.classList.add('d-none');
+                feedback.textContent = '';
             });
 
             const initialQuery = new URLSearchParams(window.location.search).get('q');

@@ -1075,6 +1075,453 @@ class PlanteurApiService
         ];
     }
 
+    /**
+     * Importe des plantations (champs) rattachées à des planteurs déjà enregistrés.
+     * Chaque ligne doit identifier le planteur (n° de fiche, id, ou nom + téléphone) et la culture.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function importPlantations(array $data): array
+    {
+        $rows = $data['rows'] ?? $data['plantations'] ?? [];
+        if (! is_array($rows) || $rows === []) {
+            throw new RuntimeException('Aucune ligne à importer.');
+        }
+        if (count($rows) > 500) {
+            throw new RuntimeException('Maximum 500 lignes par import.');
+        }
+
+        set_time_limit(240);
+
+        $index = $this->planteurImportIndex();
+        $loaded = [];
+        $seen = [];
+        $imported = 0;
+        $duplicates = 0;
+        $skipped = 0;
+        $errors = [];
+
+        foreach ($rows as $offset => $row) {
+            $line = $offset + 1;
+            if (! is_array($row)) {
+                $skipped++;
+                $errors[] = 'Ligne '.$line.' : format invalide';
+                continue;
+            }
+
+            try {
+                $normalized = $this->normalizePlantationImportRow($row);
+                $planteurId = $this->resolveImportPlanteurId($normalized, $index);
+                if ($planteurId <= 0) {
+                    throw new RuntimeException('planteur introuvable (indiquez le n° de fiche)');
+                }
+
+                if (! isset($loaded[$planteurId])) {
+                    $json = $this->getPlanteurs(['id' => $planteurId]);
+                    $planteur = $this->extractPlanteur($json, $planteurId);
+                    if ($planteur === null) {
+                        throw new RuntimeException('planteur introuvable');
+                    }
+                    $loaded[$planteurId] = $planteur;
+                }
+
+                $signature = $this->plantationImportSignature($planteurId, $normalized);
+                if (isset($seen[$signature]) || $this->planteurHasPlantation($loaded[$planteurId], $normalized)) {
+                    $duplicates++;
+                    $skipped++;
+                    $errors[] = 'Ligne '.$line.' : plantation déjà présente pour cette fiche';
+                    continue;
+                }
+
+                $this->createImportedPlantation($loaded[$planteurId], $normalized);
+                $seen[$signature] = true;
+                $imported++;
+
+                $json = $this->getPlanteurs(['id' => $planteurId]);
+                $refreshed = $this->extractPlanteur($json, $planteurId);
+                if (is_array($refreshed)) {
+                    $loaded[$planteurId] = $refreshed;
+                }
+            } catch (RuntimeException $exception) {
+                $skipped++;
+                $errors[] = 'Ligne '.$line.' : '.$exception->getMessage();
+            }
+        }
+
+        $message = $imported.' plantation(s) importée(s)';
+        if ($duplicates > 0) {
+            $message .= ', '.$duplicates.' déjà présente(s)';
+        }
+        if ($skipped > $duplicates) {
+            $message .= ', '.($skipped - $duplicates).' ligne(s) ignorée(s)';
+        }
+
+        return [
+            'success' => $imported > 0 || ($skipped - $duplicates) === 0,
+            'message' => $message.'.',
+            'data' => [
+                'imported' => $imported,
+                'duplicates' => $duplicates,
+                'skipped' => $skipped,
+                'errors' => $errors,
+                'total' => count($rows),
+            ],
+        ];
+    }
+
+    /**
+     * @return array{by_id: array<int, array<string, mixed>>, by_fiche: array<string, int>, by_person: array<string, int>}
+     */
+    private function planteurImportIndex(): array
+    {
+        $byId = [];
+        $byFiche = [];
+        $byPerson = [];
+
+        foreach ($this->fetchPlanteursForPlantations() as $planteur) {
+            $id = (int) ($planteur['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $byId[$id] = $planteur;
+            $fiche = mb_strtolower(trim((string) ($planteur['numero_fiche'] ?? '')));
+            if ($fiche !== '') {
+                $byFiche[$fiche] = $id;
+            }
+            $person = $this->normalizeName((string) ($planteur['nom_prenoms'] ?? '')).'|'.$this->normalizePhone((string) ($planteur['telephone'] ?? ''));
+            if (! str_ends_with($person, '|') && ! isset($byPerson[$person])) {
+                $byPerson[$person] = $id;
+            }
+        }
+
+        return [
+            'by_id' => $byId,
+            'by_fiche' => $byFiche,
+            'by_person' => $byPerson,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, string>
+     */
+    private function normalizePlantationImportRow(array $row): array
+    {
+        $aliases = [
+            'numero_fiche' => ['numero_fiche', 'n_fiche', 'no_fiche', 'n_de_fiche', 'fiche'],
+            'planteur_id' => ['planteur_id', 'id_planteur', 'id'],
+            'nom_prenoms' => ['nom_prenoms', 'nom_et_prenoms', 'planteur'],
+            'nom' => ['nom'],
+            'prenom' => ['prenom', 'prenoms'],
+            'telephone' => ['telephone', 'tel', 'contact'],
+            'type_culture' => ['type_culture', 'culture', 'type'],
+            'autre_culture' => ['autre_culture', 'precision_culture'],
+            'superficie_ha' => ['superficie_ha', 'superficie', 'superficie_ha_'],
+            'age_culture' => ['age_culture', 'age', 'age_annees'],
+            'mode_culture' => ['mode_culture', 'mode'],
+            'production_estimee_kg' => ['production_estimee_kg', 'production', 'production_estimee', 'production_kg'],
+            'region' => ['region'],
+            'sous_prefecture_village' => ['sous_prefecture_village', 'sous_prefecture', 'sous_pref'],
+            'village' => ['village'],
+            'latitude' => ['latitude', 'latitude_planteur', 'lat'],
+            'longitude' => ['longitude', 'longitude_planteur', 'lng', 'lon'],
+        ];
+
+        $flat = [];
+        foreach ($row as $key => $value) {
+            if (is_array($value)) {
+                continue;
+            }
+            $flat[$this->normalizeImportHeader((string) $key)] = trim((string) $value);
+        }
+
+        $normalized = [];
+        foreach ($aliases as $canonical => $keys) {
+            $normalized[$canonical] = '';
+            foreach ($keys as $key) {
+                if (($flat[$key] ?? '') !== '') {
+                    $normalized[$canonical] = $flat[$key];
+                    break;
+                }
+            }
+        }
+
+        if ($normalized['nom_prenoms'] === '') {
+            $normalized['nom_prenoms'] = trim($normalized['nom'].' '.$normalized['prenom']);
+        }
+        if ($normalized['telephone'] !== '') {
+            $normalized['telephone'] = trim($normalized['telephone'], " \t\"=");
+        }
+        if ($normalized['type_culture'] === '') {
+            throw new RuntimeException('la culture est obligatoire');
+        }
+        if ($normalized['numero_fiche'] === '' && $normalized['planteur_id'] === '' && ($normalized['nom_prenoms'] === '' || $normalized['telephone'] === '')) {
+            throw new RuntimeException('indiquez le n° de fiche du planteur');
+        }
+
+        return $normalized;
+    }
+
+    private function normalizeImportHeader(string $header): string
+    {
+        $header = trim(mb_strtolower($header));
+        $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $header);
+        if (is_string($ascii) && $ascii !== '') {
+            $header = strtolower($ascii);
+        }
+        $header = preg_replace('/[^a-z0-9]+/', '_', $header) ?? $header;
+
+        return trim($header, '_');
+    }
+
+    /**
+     * @param  array<string, string>  $row
+     * @param  array{by_id: array<int, array<string, mixed>>, by_fiche: array<string, int>, by_person: array<string, int>}  $index
+     */
+    private function resolveImportPlanteurId(array $row, array $index): int
+    {
+        $id = (int) $row['planteur_id'];
+        if ($id > 0 && isset($index['by_id'][$id])) {
+            return $id;
+        }
+
+        $fiche = mb_strtolower(trim($row['numero_fiche']));
+        if ($fiche !== '' && isset($index['by_fiche'][$fiche])) {
+            return $index['by_fiche'][$fiche];
+        }
+
+        $person = $this->normalizeName($row['nom_prenoms']).'|'.$this->normalizePhone($row['telephone']);
+        if (! str_ends_with($person, '|') && isset($index['by_person'][$person])) {
+            return $index['by_person'][$person];
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param  array<string, string>  $row
+     */
+    private function plantationImportSignature(int $planteurId, array $row): string
+    {
+        [$type, $autre] = $this->normalizeImportedCulture($row);
+        $label = $this->normalizeName($type === 'Autre' && $autre !== '' ? $autre : $type);
+        $superficie = $this->importDecimal($row['superficie_ha']);
+        $superficieKey = $superficie === null ? '' : number_format($superficie, 2, '.', '');
+
+        return $planteurId.'|'.$label.'|'.$superficieKey.'|'.$this->normalizeName($row['village']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $planteur
+     * @param  array<string, string>  $row
+     */
+    private function planteurHasPlantation(array $planteur, array $row): bool
+    {
+        $wanted = $this->plantationImportSignature((int) ($planteur['id'] ?? 0), $row);
+        foreach ($this->extractChamps($planteur) as $champ) {
+            $existing = [
+                'type_culture' => (string) ($champ['type_culture'] ?? ''),
+                'autre_culture' => (string) ($champ['autre_culture'] ?? ''),
+                'superficie_ha' => (string) ($champ['superficie_ha'] ?? ''),
+                'village' => (string) ($champ['village'] ?? ''),
+            ];
+            if ($this->plantationImportSignature((int) ($planteur['id'] ?? 0), $existing + [
+                'numero_fiche' => '',
+                'planteur_id' => '',
+                'nom_prenoms' => '',
+                'nom' => '',
+                'prenom' => '',
+                'telephone' => '',
+                'age_culture' => '',
+                'mode_culture' => '',
+                'production_estimee_kg' => '',
+                'region' => '',
+                'sous_prefecture_village' => '',
+                'latitude' => '',
+                'longitude' => '',
+            ]) === $wanted) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, string>  $row
+     * @return array{0: string, 1: string}
+     */
+    private function normalizeImportedCulture(array $row): array
+    {
+        $culture = trim($row['type_culture']);
+        $autre = trim($row['autre_culture']);
+        $key = $this->normalizeName($culture);
+
+        if (str_contains($key, 'palmier')) {
+            return ['Palmier a huile', ''];
+        }
+        if (str_contains($key, 'hevea')) {
+            return ['Hevea', ''];
+        }
+        if ($key === 'autre') {
+            return ['Autre', $autre !== '' ? $autre : 'Autre'];
+        }
+
+        return ['Autre', $autre !== '' ? $autre : $culture];
+    }
+
+    private function importDecimal(string $value): ?float
+    {
+        $raw = str_replace(["\u{00A0}", ' ', ','], ['', '', '.'], trim($value));
+        if ($raw === '') {
+            return null;
+        }
+        if (! is_numeric($raw) || (float) $raw < 0) {
+            throw new RuntimeException('valeur numérique invalide : '.$value);
+        }
+
+        return (float) $raw;
+    }
+
+    /**
+     * @param  array<string, mixed>  $planteur
+     * @param  array<string, string>  $row
+     */
+    private function createImportedPlantation(array $planteur, array $row): void
+    {
+        $planteurId = (int) ($planteur['id'] ?? 0);
+        [$type, $autre] = $this->normalizeImportedCulture($row);
+        $mode = $this->normalizeImportedMode($row['mode_culture']);
+        $superficie = $this->importDecimal($row['superficie_ha']);
+        $age = $this->importDecimal($row['age_culture']);
+        $production = $this->importDecimal($row['production_estimee_kg']);
+        $latitude = $this->importCoordinate($row['latitude']);
+        $longitude = $this->importCoordinate($row['longitude']);
+
+        $target = $this->matchImportExploitation($planteur, $row);
+        $payload = [
+            'planteur_id' => $planteurId,
+            'type_culture' => $type,
+            'autre_culture' => $autre,
+            'superficie_ha' => $superficie,
+            'age_culture' => $age === null ? null : (int) $age,
+            'mode_culture' => $mode,
+            'production_estimee_kg' => $production,
+            'region' => $row['region'],
+            'sous_prefecture_village' => $row['sous_prefecture_village'],
+            'village' => $row['village'],
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+        ];
+        if ($target !== null) {
+            $payload['exploitation_id'] = (int) ($target['id'] ?? 0);
+        }
+
+        try {
+            $this->requestJson('post', config('planteurs.api_base').'/champ.php', $payload + ['op' => 'create'], [
+                'Content-Type' => 'application/json',
+            ]);
+
+            return;
+        } catch (RuntimeException $exception) {
+            if (! str_contains($exception->getMessage(), 'Opération inconnue')) {
+                throw $exception;
+            }
+        }
+
+        $location = $target ?? [];
+        $this->requestJson('post', config('planteurs.api_base').'/exploitation.php', [
+            'op' => 'create',
+            'planteur_id' => $planteurId,
+            'exploitation' => [
+                'region' => $row['region'] !== '' ? $row['region'] : ($location['region'] ?? null),
+                'sous_prefecture_village' => $row['sous_prefecture_village'] !== '' ? $row['sous_prefecture_village'] : ($location['sous_prefecture_village'] ?? null),
+                'village' => $row['village'] !== '' ? $row['village'] : ($location['village'] ?? null),
+                'latitude' => $latitude ?? ($location['latitude'] ?? null),
+                'longitude' => $longitude ?? ($location['longitude'] ?? null),
+            ],
+            'cultures' => [[
+                'type_culture' => $type,
+                'autre_culture' => $autre !== '' ? $autre : null,
+                'superficie_ha' => $superficie,
+                'age_culture' => $age === null ? null : (int) $age,
+                'mode_culture' => $mode !== '' ? $mode : null,
+                'production_estimee_kg' => $production,
+            ]],
+        ], [
+            'Content-Type' => 'application/json',
+        ]);
+    }
+
+    private function normalizeImportedMode(string $mode): string
+    {
+        $key = $this->normalizeName($mode);
+        if ($key === '') {
+            return '';
+        }
+        if ($key === 'pur') {
+            return 'Pur';
+        }
+        if (str_starts_with($key, 'associ')) {
+            return 'Associe';
+        }
+
+        return trim($mode);
+    }
+
+    private function importCoordinate(string $value): ?float
+    {
+        $raw = str_replace(',', '.', trim($value));
+        if ($raw === '') {
+            return null;
+        }
+        if (! is_numeric($raw)) {
+            throw new RuntimeException('coordonnée invalide : '.$value);
+        }
+
+        return (float) $raw;
+    }
+
+    /**
+     * Exploitation cible : celle dont la localisation correspond aux colonnes fournies.
+     * Sans localisation, la première exploitation. Une localisation différente crée une nouvelle exploitation.
+     *
+     * @param  array<string, mixed>  $planteur
+     * @param  array<string, string>  $row
+     * @return array<string, mixed>|null
+     */
+    private function matchImportExploitation(array $planteur, array $row): ?array
+    {
+        $exploitations = $this->normalizeExploitations($planteur);
+        if ($exploitations === []) {
+            return null;
+        }
+
+        $region = $this->normalizeName($row['region']);
+        $sousPrefecture = $this->normalizeName($row['sous_prefecture_village']);
+        $village = $this->normalizeName($row['village']);
+        if ($region === '' && $sousPrefecture === '' && $village === '') {
+            return $exploitations[0];
+        }
+
+        foreach ($exploitations as $exploitation) {
+            if ($region !== '' && $this->normalizeName((string) ($exploitation['region'] ?? '')) !== $region) {
+                continue;
+            }
+            if ($sousPrefecture !== '' && $this->normalizeName((string) ($exploitation['sous_prefecture_village'] ?? '')) !== $sousPrefecture) {
+                continue;
+            }
+            if ($village !== '' && $this->normalizeName((string) ($exploitation['village'] ?? '')) !== $village) {
+                continue;
+            }
+
+            return $exploitation;
+        }
+
+        return null;
+    }
+
     public function post(array $data): array
     {
         $action = $data['action'] ?? '';
@@ -1088,6 +1535,10 @@ class PlanteurApiService
 
         if ($action === 'update_champ' || $action === 'delete_champ') {
             return $this->saveChamp($action === 'update_champ' ? 'update' : 'delete', $data);
+        }
+
+        if ($action === 'import_plantations') {
+            return $this->importPlantations($data);
         }
 
         if ($action === 'delete_planteur') {

@@ -51,7 +51,8 @@
                         <div class="mb-2"><strong>Superficie :</strong> <span id="champSuperficie"></span></div>
                         <div class="mb-2"><strong>Âge :</strong> <span id="champAge"></span></div>
                         <div class="mb-2"><strong>Mode :</strong> <span id="champMode"></span></div>
-                        <div class="mb-0"><strong>Production estimée :</strong> <span id="champProduction"></span></div>
+                        <div class="mb-2"><strong>Production estimée :</strong> <span id="champProduction"></span></div>
+                        <div class="mb-0"><strong>Enregistrée le :</strong> <span id="champCreatedAt"></span></div>
                     </div>
                 </div>
 
@@ -112,6 +113,22 @@
                 const number = Number(value);
                 if (!Number.isFinite(number)) return String(value);
                 return number.toLocaleString('fr-FR', { maximumFractionDigits: 4 }) + (suffix || '');
+            }
+
+            function fmtDateTime(value) {
+                if (!value) return '—';
+                const date = new Date(String(value).replace(' ', 'T'));
+                if (Number.isNaN(date.getTime())) return String(value);
+                return date.toLocaleDateString('fr-FR') + ' à ' + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            }
+
+            function plantationRegisteredAt(champ) {
+                if (champ?.created_at) return champ.created_at;
+                const parcelles = Array.isArray(champ?.parcelles) ? champ.parcelles : [];
+                for (const parcelle of parcelles) {
+                    if (parcelle?.created_at) return parcelle.created_at;
+                }
+                return '';
             }
 
             function parcellePoints(parcelle) {
@@ -223,6 +240,7 @@
                     setText('champAge', champ.age_culture);
                     setText('champMode', champ.mode_culture);
                     setText('champProduction', fmtNumber(champ.production_estimee_kg, ' kg'));
+                    setText('champCreatedAt', fmtDateTime(plantationRegisteredAt(champ)));
                     setText('explExploitation', champ.exploitation_label);
                     setText('explRegion', expl.region);
                     setText('explSousPrefecture', expl.sous_prefecture_village);
